@@ -10,6 +10,7 @@
     <option value="">Todos</option>
     <option value="despesa" {{ 'selected' if kind == 'despesa' }}>Despesas</option>
     <option value="receita" {{ 'selected' if kind == 'receita' }}>Receitas</option>
+    <option value="transferencia" {{ 'selected' if kind == 'transferencia' }}>Transferências</option>
   </select>
   <select name="categoria" aria-label="Categoria">
     <option value="">Todas as categorias</option>
@@ -21,6 +22,6 @@
   </select>
   <button class="btn">Filtrar</button>
 </form>
-<p class="muted">{{ items|length }} lançamento(s) · resultado {{ total|brl }}</p>
-{{ tx_list(items) }}
+<p class="muted">{{ items|length }} movimento(s) · resultado {{ total|money(cur) }}{% if n_transfers %} ({{ n_transfers }} transferência(s) não entram na conta){% endif %}</p>
+{{ tx_list(items, wid) }}
 {% endblock %}

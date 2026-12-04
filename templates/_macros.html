@@ -6,22 +6,37 @@
 </div>
 {% endmacro %}
 
-{% macro tx_list(items) %}
+{% macro tx_list(items, wid=None) %}
 {% if items %}
 <ul class="txlist">
   {% for t in items %}
-  <li>
-    <span class="avatar">{{ (t.category.name[0] if t.category else '·')|upper }}</span>
+  <li{% if t.is_transfer %} class="xfer"{% endif %}>
+    <span class="avatar">{{ '⇄' if t.is_transfer else ((t.category.name[0] if t.category else '·')|upper) }}</span>
     <div class="meta">
+      {% if t.is_transfer %}
+      <strong>{{ t.from_wallet.name }} → {{ t.to_wallet.name }}</strong>
+      <small>{{ t.description or 'Transferência' }} · {{ t.date.strftime('%d/%m') }}</small>
+      {% else %}
       <strong>{{ t.description }}</strong>
       <small>{{ t.category.name if t.category else 'Sem categoria' }} · {{ t.wallet.name if t.wallet else '—' }} · {{ t.date.strftime('%d/%m') }}</small>
+      {% endif %}
     </div>
-    <span class="amt {{ 'inc' if t.kind == 'receita' else 'exp' }}">{{ '+' if t.kind == 'receita' else '−' }} {{ t.amount_cents|brl }}</span>
+    {% if t.is_transfer %}
+    <span class="amt">{% if wid %}{% if t.to_wallet_id == wid %}+ {{ t.received_cents|money(t.to_wallet.currency) }}{% else %}− {{ t.amount_cents|money(t.from_wallet.currency) }}{% endif %}{% else %}{{ t.amount_cents|money(t.from_wallet.currency) }}{% if t.from_wallet.currency != t.to_wallet.currency %} → {{ t.received_cents|money(t.to_wallet.currency) }}{% endif %}{% endif %}</span>
+    {% else %}
+    <span class="amt {{ 'inc' if t.kind == 'receita' else 'exp' }}">{{ '+' if t.kind == 'receita' else '−' }} {{ t.amount_cents|money(t.wallet.currency if t.wallet else 'BRL') }}</span>
+    {% endif %}
     <details class="more">
-      <summary aria-label="Ações do lançamento">⋯</summary>
+      <summary aria-label="Ações">⋯</summary>
       <div>
+        {% if t.is_transfer %}
+        <a href="{{ url_for('edit_transfer', tr_id=t.id) }}">Editar</a>
+        <form method="post" action="{{ url_for('delete_transfer', tr_id=t.id) }}" onsubmit="return confirm('Excluir esta transferência?')">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+        {% else %}
         <a href="{{ url_for('edit_transaction', tx_id=t.id) }}">Editar</a>
         <form method="post" action="{{ url_for('delete_transaction', tx_id=t.id) }}" onsubmit="return confirm('Excluir este lançamento?')">
+        {% endif %}
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button class="link danger">Excluir</button>
         </form>

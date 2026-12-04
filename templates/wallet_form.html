@@ -12,13 +12,54 @@
       {% for k, label in WALLET_KINDS.items() %}<option value="{{ k }}" {{ 'selected' if v.kind == k }}>{{ label }}</option>{% endfor %}
     </select>
   </label>
-  <label>Saldo inicial (R$)
+  {% if locked %}
+  <p class="muted">Moeda: <strong>{{ cur }}</strong>. Não pode mudar porque a carteira já tem lançamentos, transferências, recorrentes ou metas.</p>
+  {% else %}
+  <label>Moeda
+    <select name="currency" id="cur-select">
+      {% for code, info in CURRENCIES.items() %}<option value="{{ code }}" {{ 'selected' if v.currency == code }}>{{ code }} · {{ info[1] }}</option>{% endfor %}
+    </select>
+  </label>
+  <label id="rate-row">Cotação atual: quantos reais vale 1 <span id="rate-cur">unidade</span>
+    <input name="rate" value="{{ v.rate }}" inputmode="decimal" placeholder="5,40">
+  </label>
+  {% endif %}
+  <label>Saldo inicial (na moeda da carteira)
     <input name="opening" value="{{ v.opening }}" inputmode="decimal" placeholder="0,00">
   </label>
-  <p class="muted">O saldo inicial é quanto havia na carteira antes do primeiro lançamento registrado aqui.</p>
+  <p class="muted">Saldo inicial é o dinheiro que a carteira já tinha <strong>antes do primeiro lançamento registrado aqui</strong>. Aceita valor negativo (cheque especial, dívida de cartão). Não some o que você também vai lançar depois, senão o dinheiro conta duas vezes. Alterá-lo muda o saldo de todos os meses desta carteira.</p>
   <div class="row">
     <button class="btn">Salvar carteira</button>
     <a href="{{ url_for('wallets') }}">Cancelar</a>
   </div>
 </form>
+{% if not creating %}
+<section>
+  <h2>Conferir com o saldo real</h2>
+  <p class="muted">O Gomorrah calcula hoje <strong>{{ calc|money(cur) }}</strong> para esta carteira. Se o app do banco, da corretora ou do benefício mostra outro valor, informe-o abaixo: o app ajusta o <em>saldo inicial</em> para o saldo bater, sem criar receitas ou despesas falsas. Use uma data em que você conhece o saldo real (por exemplo, hoje ou a data de um extrato).</p>
+  <form method="post" action="{{ url_for('reconcile_wallet', wallet_id=wallet_id) }}" class="form" onsubmit="return confirm('Isso altera o saldo inicial desta carteira e, portanto, o saldo de todos os meses. Continuar?')">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Saldo real (R$)
+      <input name="real" inputmode="decimal" placeholder="1234,56" required>
+    </label>
+    <label>Na data
+      <input type="date" name="date" value="{{ today }}" required>
+    </label>
+    <button class="btn ghost">Ajustar saldo inicial</button>
+  </form>
+</section>
+{% endif %}
+<script>
+(function () {
+  var sel = document.getElementById('cur-select'), row = document.getElementById('rate-row');
+  if (!sel || !row) return;
+  var known = {{ known_rates|tojson }};
+  function sync() {
+    var c = sel.value, need = c !== 'BRL' && known.indexOf(c) === -1;
+    row.style.display = need ? '' : 'none';
+    document.getElementById('rate-cur').textContent = c;
+  }
+  sel.addEventListener('change', sync); sync();
+})();
+</script>
 {% endblock %}

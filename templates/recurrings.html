@@ -6,7 +6,7 @@
 <h1>Lançamentos recorrentes</h1>
 <p class="muted">Receitas e contas que se repetem todo mês. O Gomorrah cria o lançamento sozinho no dia do vencimento, na primeira vez que você abrir o app a partir dessa data.</p>
 <section class="hero">
-  <span class="eyebrow">Fixos por mês</span>
+  <span class="eyebrow">Fixos por mês (em reais)</span>
   <dl>
     <div><dt>Receitas</dt><dd class="inc">{{ inc|brl }}</dd></div>
     <div><dt>Despesas</dt><dd class="exp">{{ exp|brl }}</dd></div>
@@ -24,7 +24,7 @@
         <strong>{{ r.description }}</strong>
         <small>Todo dia {{ r.day }} · {{ r.wallet.name }}{% if r.category %} · {{ r.category.name }}{% endif %} · {% if r.active %}próximo {{ r.next_due.strftime('%d/%m/%Y') }}{% else %}pausado ou encerrado{% endif %}</small>
       </div>
-      <span class="amt {{ 'inc' if r.kind == 'receita' else 'exp' }}">{{ '+' if r.kind == 'receita' else '−' }} {{ r.amount_cents|brl }}</span>
+      <span class="amt {{ 'inc' if r.kind == 'receita' else 'exp' }}">{{ '+' if r.kind == 'receita' else '−' }} {{ r.amount_cents|money(r.wallet.currency) }}</span>
       <details class="more">
         <summary aria-label="Ações do recorrente">⋯</summary>
         <div>

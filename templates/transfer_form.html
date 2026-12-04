@@ -1,24 +1,27 @@
 {% extends "base.html" %}
-{% block title %}Transferir · Gomorrah{% endblock %}
+{% block title %}{{ title }} · Gomorrah{% endblock %}
 {% block content %}
-<h1>Transferir entre carteiras</h1>
+<h1>{{ title }}</h1>
 <p class="muted">Mover dinheiro entre suas carteiras não conta como receita nem despesa.</p>
 <form method="post" class="form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>De
     <select name="from" required>
       <option value="">Escolha…</option>
-      {% for w in wlist %}<option value="{{ w.id }}" {{ 'selected' if v['from']|string == w.id|string }}>{{ w.name }}</option>{% endfor %}
+      {% for w in wlist %}<option value="{{ w.id }}" data-cur="{{ w.currency }}" {{ 'selected' if v['from']|string == w.id|string }}>{{ w.name }} ({{ w.currency }})</option>{% endfor %}
     </select>
   </label>
   <label>Para
     <select name="to" required>
       <option value="">Escolha…</option>
-      {% for w in wlist %}<option value="{{ w.id }}" {{ 'selected' if v['to']|string == w.id|string }}>{{ w.name }}</option>{% endfor %}
+      {% for w in wlist %}<option value="{{ w.id }}" data-cur="{{ w.currency }}" {{ 'selected' if v['to']|string == w.id|string }}>{{ w.name }} ({{ w.currency }})</option>{% endfor %}
     </select>
   </label>
-  <label>Valor (R$)
+  <label>Valor enviado (na moeda da carteira de origem)
     <input name="amount" value="{{ v.amount }}" inputmode="decimal" placeholder="500,00" required>
+  </label>
+  <label id="to-amount-row" style="display: none">Valor recebido (na moeda da carteira de destino)
+    <input name="to_amount" value="{{ v.to_amount }}" inputmode="decimal" placeholder="100,00">
   </label>
   <label>Data
     <input type="date" name="date" value="{{ v.date }}" required>
@@ -27,8 +30,16 @@
     <input name="description" value="{{ v.description }}" maxlength="120" placeholder="Ex.: Aporte mensal">
   </label>
   <div class="row">
-    <button class="btn">Registrar transferência</button>
+    <button class="btn">Salvar transferência</button>
     <a href="{{ url_for('wallets') }}">Cancelar</a>
   </div>
 </form>
+<script>
+(function () {
+  var f = document.querySelector('select[name=from]'), t = document.querySelector('select[name=to]'), row = document.getElementById('to-amount-row');
+  function cur(s) { var o = s.options[s.selectedIndex]; return o ? o.getAttribute('data-cur') : null; }
+  function sync() { row.style.display = (f.value && t.value && cur(f) !== cur(t)) ? '' : 'none'; }
+  f.addEventListener('change', sync); t.addEventListener('change', sync); sync();
+})();
+</script>
 {% endblock %}

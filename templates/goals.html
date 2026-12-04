@@ -10,15 +10,15 @@
 <ul class="goals">
   {% for i in items %}
   <li>
-    <div class="line"><strong>{{ i.g.name }}</strong><span>{{ i.saved|brl }} <small>/ {{ i.g.target_cents|brl }}</small></span></div>
+    <div class="line"><strong>{{ i.g.name }}</strong><span>{{ i.saved|money(i.g.wallet.currency) }} <small>/ {{ i.g.target_cents|money(i.g.wallet.currency) }}</small></span></div>
     <div class="track"><span class="fill {{ 'done' if i.done }}" style="width: {{ i.pct }}%"></span></div>
     <div class="line">
       <small>{{ i.g.wallet.name }} · {{ i.pct }}%{% if i.g.deadline %} · até {{ i.g.deadline.strftime('%d/%m/%Y') }}{% endif %}</small>
       <small>
         {% if i.done %}Meta atingida
-        {% elif i.late %}Prazo vencido · faltam {{ i.remaining|brl }}
-        {% elif i.per_month %}Guarde {{ i.per_month|brl }}/mês · {{ i.months }} mês(es)
-        {% else %}Faltam {{ i.remaining|brl }}{% endif %}
+        {% elif i.late %}Prazo vencido · faltam {{ i.remaining|money(i.g.wallet.currency) }}
+        {% elif i.per_month %}Guarde {{ i.per_month|money(i.g.wallet.currency) }}/mês · {{ i.months }} mês(es)
+        {% else %}Faltam {{ i.remaining|money(i.g.wallet.currency) }}{% endif %}
       </small>
     </div>
     <div class="goalactions">

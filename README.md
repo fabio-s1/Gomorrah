@@ -80,12 +80,22 @@ Nunca use `--debug` fora do seu computador de desenvolvimento.
 Cada **carteira** é um dinheiro separado: conta bancária, corretora, benefício (VR/VA), dinheiro vivo ou outro.
 
 - **Saldo da carteira** = saldo inicial + receitas − despesas + transferências recebidas − transferências enviadas.
-- **Transferências** movem dinheiro entre carteiras (ex.: conta → corretora) e **não contam como receita nem despesa**, então não distorcem o resultado do mês.
+- **Saldo inicial:** o dinheiro que a carteira tinha antes do primeiro lançamento registrado no app (aceita valor negativo, como cheque especial ou dívida de cartão). Para conferir com o saldo do banco, abra **Editar** e use **Conferir com o saldo real**: o app recalcula o saldo inicial para o saldo de hoje (ou de uma data) bater, sem criar receitas ou despesas. Cuidado para não contar duas vezes: se o saldo inicial já é o saldo de hoje, não lance também os movimentos anteriores.
+- **Transferências** movem dinheiro entre carteiras (ex.: conta → corretora) e **não contam como receita nem despesa**, então não distorcem o resultado do mês. Elas aparecem em **Lançamentos** (marcadas com ⇄ e com filtro próprio) e em **Carteiras**, onde cada saldo tem o detalhe "Como chegou a este saldo" (início do mês + entradas − saídas + transferências recebidas − enviadas). Podem ser editadas, e o app avisa se uma transferência deixar a carteira de origem com saldo negativo.
 - **Patrimônio total** (`/carteiras`) soma os saldos ao fim do mês escolhido, mostra a distribuição, o saldo por tipo e a evolução de 6 meses.
 - O **Painel** pode ser filtrado por carteira (chips no topo). Orçamentos são globais: no filtro por carteira, os gastos aparecem "sem orçamento".
 - **Investimentos:** registre aportes como transferência e rendimentos como receita na carteira da corretora. O saldo **não acompanha a cotação** dos ativos.
 
 **Atualizando de uma versão sem carteiras:** ao iniciar, `migrate_db()` (em `app.py`) adiciona a coluna `wallet_id`, cria a "Carteira principal" e vincula a ela todos os lançamentos antigos. Faça backup de `instance/gomorrah.db` antes. Esse é o padrão a seguir quando precisar adicionar colunas a um banco já existente.
+
+## Outras moedas
+
+Cada carteira tem uma **moeda** (BRL, USD, EUR e mais). Lançamentos, saldo inicial, metas e recorrentes de uma carteira ficam sempre **na moeda dela**, com valores exatos.
+
+- **Cotações:** em Carteiras → Cotações, informe quantos reais vale 1 unidade de cada moeda. Os totais em reais (patrimônio, Painel "Todas", orçamentos, gráficos) usam a **cotação atual** para todos os meses, inclusive os passados. Filtrando o Painel por uma carteira, tudo aparece na moeda dela.
+- **Transferências entre moedas** pedem o valor enviado e o valor recebido. A diferença é a cotação (mais taxas) realmente praticada.
+- **Moeda da carteira:** escolhida ao criar e fixa depois que a carteira tem movimentações.
+- **Limites:** só moedas com 2 casas decimais (sem JPY nem criptomoedas); não há histórico de cotações nem busca automática na internet.
 
 ## Planejamento: metas e recorrentes
 
@@ -113,7 +123,7 @@ Gomorrah/
 │   ├── base.html       # layout: cabeçalho, abas, menu, botão "+"
 │   ├── _macros.html    # pedaços reutilizáveis: navegação de mês, lista de lançamentos
 │   ├── index.html      # painel
-│   ├── wallets.html, wallet_form.html, transfer_form.html   # carteiras e patrimônio
+│   ├── wallets.html, wallet_form.html, transfer_form.html, rates.html   # carteiras, patrimônio e cotações
 │   ├── goals.html, goal_form.html, recurrings.html, recurring_form.html   # planejamento
 │   ├── transactions.html, form.html, budgets.html, settings.html
 │   └── login.html, offline.html
@@ -144,8 +154,9 @@ Decisões importantes:
 | `/` | Painel do mês |
 | `/lancamentos` · `/lancamentos/novo` · `/lancamentos/<id>/editar` · `/lancamentos/<id>/excluir` | Lista, cria, edita, exclui |
 | `/orcamentos` · `/orcamentos/copiar` | Define e copia orçamentos do mês |
-| `/carteiras` · `/carteiras/nova` · `/carteiras/<id>/editar` · `/carteiras/<id>/excluir` | Patrimônio e gestão das carteiras |
-| `/transferencias/nova` · `/transferencias/<id>/excluir` | Transferências entre carteiras |
+| `/carteiras` · `/carteiras/nova` · `/carteiras/<id>/editar` · `/carteiras/<id>/conciliar` · `/carteiras/<id>/excluir` | Patrimônio e gestão das carteiras |
+| `/cotacoes` | Cotações das moedas em reais |
+| `/transferencias/nova` · `/transferencias/<id>/editar` · `/transferencias/<id>/excluir` | Transferências entre carteiras |
 | `/metas` · `/metas/nova` · `/metas/<id>/editar` · `/metas/<id>/excluir` | Metas de economia |
 | `/recorrentes` · `/recorrentes/novo` · `/recorrentes/<id>/editar` · `/recorrentes/<id>/alternar` · `/recorrentes/<id>/excluir` | Lançamentos recorrentes |
 | `/ajustes` · `/categorias` · `/categorias/<id>/excluir` | Categorias, dados e conta |
@@ -158,23 +169,25 @@ Decisões importantes:
 | Tabela | Campos |
 |---|---|
 | `category` | `id`, `name` (único) |
-| `wallet` | `id`, `name` (único), `kind`, `opening_cents` (saldo inicial) |
+| `wallet` | `id`, `name` (único), `kind`, `opening_cents` (saldo inicial), `currency` |
 | `transaction` | `id`, `description`, `amount_cents`, `kind` (`receita`/`despesa`), `date`, `category_id`, `wallet_id` |
-| `transfer` | `id`, `description`, `amount_cents`, `date`, `from_wallet_id`, `to_wallet_id` |
+| `transfer` | `id`, `description`, `amount_cents`, `date`, `to_amount_cents` (valor recebido, se a moeda for outra), `from_wallet_id`, `to_wallet_id` |
 | `recurring` | `id`, `description`, `amount_cents`, `kind`, `day`, `next_due`, `end_date`, `active`, `category_id`, `wallet_id` |
 | `goal` | `id`, `name`, `target_cents`, `deadline`, `wallet_id` |
+| `exchange_rate` | `id`, `currency` (único), `rate_ppm` (cotação x 1.000.000), `updated` |
 | `budget` | `id`, `category_id`, `month` (`AAAA-MM`), `amount_cents` (único por categoria+mês) |
 
 ### Formato do CSV
 
-Cabeçalho: `tipo,data,valor,categoria,descricao,carteira,destino`. Os valores aceitos em `tipo`:
+Cabeçalho: `tipo,data,valor,categoria,descricao,carteira,destino,moeda,valor_destino`. Os valores aceitos em `tipo`:
 
 | tipo | Campos usados |
 |---|---|
-| `carteira` | `carteira` = nome, `valor` = saldo inicial, `descricao` = tipo (`conta`, `corretora`, `beneficio`, `dinheiro`, `outro`) |
+| `carteira` | `carteira` = nome, `valor` = saldo inicial (pode ser negativo), `descricao` = tipo (`conta`, `corretora`, `beneficio`, `dinheiro`, `outro`), `moeda` = código (ex.: `USD`) |
 | `receita` / `despesa` | `data`, `valor`, `categoria`, `descricao`, `carteira` (vazio = primeira carteira) |
-| `transferencia` | `data`, `valor`, `descricao`, `carteira` = origem, `destino` |
+| `transferencia` | `data`, `valor`, `descricao`, `carteira` = origem, `destino`, `valor_destino` (obrigatório se as moedas forem diferentes) |
 | `orcamento` | `data` (só o mês importa), `valor`, `categoria` |
+| `cotacao` | `moeda`, `valor` = reais por 1 unidade (ex.: `5.4321`), `data` |
 
 `data` em `AAAA-MM-DD`; `valor` aceita `49.90`, `49,90` ou `1.234,56`. Carteiras citadas que não existem são criadas. CSVs antigos (sem as colunas `carteira` e `destino`) continuam funcionando.
 

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Cotações · Gomorrah{% endblock %}
+{% block content %}
+<h1>Cotações</h1>
+<p class="muted">Para somar carteiras em outras moedas, o Gomorrah converte para reais pela cotação cadastrada aqui: quantos reais vale 1 unidade da moeda. Os totais em reais usam sempre a cotação <strong>atual</strong>, inclusive nos meses passados. Dentro de cada carteira, os valores continuam exatos na própria moeda.</p>
+{% if missing %}<p class="flash error">Faltam cotações para: {{ missing|join(', ') }}.</p>{% endif %}
+<ul class="walletlist">
+  {% for r in rows %}
+  <li class="rate">
+    <div class="meta">
+      <strong>{{ r.code }} · {{ r.name }}</strong>
+      <small>{% if r.rate %}1 {{ r.symbol }} = R$ {{ r.rate.rate_ppm|rate_text }} · atualizada em {{ r.rate.updated.strftime('%d/%m/%Y') }}{% else %}sem cotação{% endif %}{% if r.wallets %} · usada em {{ r.wallets|join(', ') }}{% endif %}</small>
+    </div>
+    <form method="post" action="{{ url_for('rates') }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="currency" value="{{ r.code }}">
+      <input name="rate" inputmode="decimal" placeholder="5,40" required aria-label="Nova cotação do {{ r.code }}">
+      <button class="btn ghost">Salvar</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+<p class="muted"><a href="{{ url_for('wallets') }}">← Voltar às carteiras</a></p>
+{% endblock %}

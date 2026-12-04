@@ -16,6 +16,7 @@ class Wallet(db.Model):
     name = db.Column(db.String(50), unique=True, nullable=False)
     kind = db.Column(db.String(12), nullable=False, default="conta")
     opening_cents = db.Column(db.Integer, nullable=False, default=0)  # saldo inicial
+    currency = db.Column(db.String(3), nullable=False, default="BRL")  # moeda da carteira
 
 
 class Transaction(db.Model):
@@ -28,16 +29,24 @@ class Transaction(db.Model):
     category = db.relationship("Category")
     wallet_id = db.Column(db.Integer, db.ForeignKey("wallet.id"))
     wallet = db.relationship("Wallet")
+    is_transfer = False  # usado pelas telas para listar lançamentos e transferências juntos
 
 
 class Transfer(db.Model):
     """Movimento entre carteiras: não conta como receita nem despesa."""
     id = db.Column(db.Integer, primary_key=True)
     description = db.Column(db.String(120), default="")
-    amount_cents = db.Column(db.Integer, nullable=False)
+    amount_cents = db.Column(db.Integer, nullable=False)  # na moeda da carteira de origem
+    to_amount_cents = db.Column(db.Integer)  # na moeda do destino; vazio = mesma moeda
     date = db.Column(db.Date, default=date.today, nullable=False, index=True)
     from_wallet_id = db.Column(db.Integer, db.ForeignKey("wallet.id"), nullable=False)
     to_wallet_id = db.Column(db.Integer, db.ForeignKey("wallet.id"), nullable=False)
+    is_transfer = True
+
+    @property
+    def received_cents(self):
+        return self.amount_cents if self.to_amount_cents is None else self.to_amount_cents
+
     from_wallet = db.relationship("Wallet", foreign_keys=[from_wallet_id])
     to_wallet = db.relationship("Wallet", foreign_keys=[to_wallet_id])
 
@@ -76,3 +85,11 @@ class Goal(db.Model):
     deadline = db.Column(db.Date)
     wallet_id = db.Column(db.Integer, db.ForeignKey("wallet.id"), nullable=False)
     wallet = db.relationship("Wallet")
+
+
+class ExchangeRate(db.Model):
+    """Cotação manual: quantos reais vale 1 unidade da moeda (rate_ppm = cotação x 1.000.000)."""
+    id = db.Column(db.Integer, primary_key=True)
+    currency = db.Column(db.String(3), unique=True, nullable=False)
+    rate_ppm = db.Column(db.Integer, nullable=False)
+    updated = db.Column(db.Date, nullable=False, default=date.today)

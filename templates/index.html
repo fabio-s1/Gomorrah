@@ -2,6 +2,7 @@
 {% from "_macros.html" import monthnav, tx_list with context %}
 {% block content %}
 {{ monthnav('index', month, prev, next, wid) }}
+{% if missing and not wid %}<p class="flash error">Faltam cotações para: {{ missing|join(', ') }}. <a href="{{ url_for('rates') }}">Cadastre aqui</a> para os totais em reais ficarem corretos.</p>{% endif %}
 <nav class="chips" aria-label="Carteira">
   <a href="{{ url_for('index', mes=month.strftime('%Y-%m')) }}" {% if not wid %}aria-current="true"{% endif %}>Todas</a>
   {% for w in wlist %}<a href="{{ url_for('index', mes=month.strftime('%Y-%m'), carteira=w.id) }}" {% if wid == w.id %}aria-current="true"{% endif %}>{{ w.name }}</a>{% endfor %}
@@ -9,18 +10,19 @@
 
 <section class="hero">
   <span class="eyebrow">Saldo do mês</span>
-  <strong class="big {{ 'neg' if balance < 0 }}">{{ balance|brl }}</strong>
+  <strong class="big {{ 'neg' if balance < 0 }}">{{ balance|money(cur) }}</strong>
   <dl>
-    <div><dt>Receitas</dt><dd class="inc">{{ income|brl }}</dd></div>
-    <div><dt>Despesas</dt><dd class="exp">{{ expense|brl }}</dd></div>
+    <div><dt>Receitas</dt><dd class="inc">{{ income|money(cur) }}</dd></div>
+    <div><dt>Despesas</dt><dd class="exp">{{ expense|money(cur) }}</dd></div>
   </dl>
   <a class="line walletline" href="{{ url_for('wallets', mes=month.strftime('%Y-%m')) }}">
     <span>{{ 'Saldo desta carteira' if wid else 'Patrimônio total' }}</span>
-    <strong>{{ wallet_balance|brl }} ›</strong>
+    <strong>{{ wallet_balance|money(cur) }} ›</strong>
   </a>
+  {% if wid and (t_in or t_out) %}<p class="xfernote">Transferências no mês: <span class="inc">+{{ t_in|money(cur) }}</span> <span class="exp">−{{ t_out|money(cur) }}</span> · não contam como receita nem despesa</p>{% endif %}
   {% if total_budget %}
   <div class="budgetline">
-    <div class="line"><span>Orçamento usado</span><span>{{ budget_pct }}% de {{ total_budget|brl }}</span></div>
+    <div class="line"><span>Orçamento usado</span><span>{{ budget_pct }}% de {{ total_budget|money(cur) }}</span></div>
     <div class="track"><span class="fill {{ 'over' if budget_pct > 100 else ('warn' if budget_pct >= 80 else '') }}" style="width: {{ [budget_pct, 100]|min }}%"></span></div>
   </div>
   {% endif %}
@@ -37,7 +39,7 @@
     {% for r in rows %}
     <li>
       <div class="line"><span>{{ r.name }}</span>
-        <span>{{ r.spent|brl }}{% if r.budget %} <small>/ {{ r.budget|brl }}</small>{% else %} <small>sem orçamento</small>{% endif %}</span></div>
+        <span>{{ r.spent|money(cur) }}{% if r.budget %} <small>/ {{ r.budget|money(cur) }}</small>{% else %} <small>sem orçamento</small>{% endif %}</span></div>
       <div class="track"><span class="fill {{ 'over' if r.budget and r.pct > 100 else ('warn' if r.budget and r.pct >= 80 else '') }}" style="width: {{ [r.pct, 100]|min }}%"></span></div>
     </li>
     {% endfor %}
@@ -49,8 +51,8 @@
   <h2>Despesas nos últimos 6 meses</h2>
   <div class="trend">
     {% for m in trend %}
-    <div class="col" title="{{ m.value|brl }}">
-      <small>{{ m.value|brl if loop.last else '' }}</small>
+    <div class="col" title="{{ m.value|money(cur) }}">
+      <small>{{ m.value|money(cur) if loop.last else '' }}</small>
       <span class="bar {{ 'now' if loop.last }}" style="height: {{ (m.value * 100 / trend_max)|round|int }}%"></span>
       <small>{{ m.label }}</small>
     </div>
@@ -60,6 +62,6 @@
 
 <section>
   <div class="sechead"><h2>Últimos lançamentos</h2><a href="{{ url_for('transactions', mes=month.strftime('%Y-%m')) }}">Ver todos</a></div>
-  {{ tx_list(recent) }}
+  {{ tx_list(recent, wid) }}
 </section>
 {% endblock %}
